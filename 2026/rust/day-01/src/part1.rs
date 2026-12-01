@@ -8,13 +8,16 @@ pub fn process(input: &str) -> miette::Result<String> {
     let mut counts = HashMap::<u32, u32>::new();
 
     for line in input.lines() {
-        let number = line.parse::<u32>().into_diagnostic()?;
+        let number =
+            line.parse::<u32>().into_diagnostic()?;
         *counts.entry(number).or_default() += 1;
     }
 
     let top_three = counts
         .iter()
-        .sorted_unstable_by_key(|&(_, count)| std::cmp::Reverse(count))
+        .sorted_unstable_by_key(|&(_, count)| {
+            std::cmp::Reverse(count)
+        })
         .take(3);
 
     let product = top_three

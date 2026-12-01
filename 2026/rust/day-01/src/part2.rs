@@ -8,7 +8,8 @@ pub fn process(input: &str) -> miette::Result<String> {
     let mut counts = HashMap::<u32, u32>::new();
 
     for line in input.lines() {
-        let number = line.parse::<u32>().into_diagnostic()?;
+        let number =
+            line.parse::<u32>().into_diagnostic()?;
         *counts.entry(number).or_default() += 1;
     }
 
