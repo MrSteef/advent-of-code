@@ -54,7 +54,7 @@ fn main() -> Result<(), reqwest::Error> {
     };
 
     let url = format!(
-        "https://adventofcode.com/2025/day/{day}/input"
+        "https://adventofcode.com/2026/day/{day}/input"
     );
     println!("sending to `{}`", url);
 
