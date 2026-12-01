@@ -1,5 +1,6 @@
 {
     "rust-analyzer.linkedProjects": [
-        "2025/rust/Cargo.toml"
+        "2025/rust/Cargo.toml",
+        "2026/rust/Cargo.toml",
     ]
 }
