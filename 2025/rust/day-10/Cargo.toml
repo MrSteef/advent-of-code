@@ -1,0 +1,27 @@
+[package]
+name = "day-10"
+version = "0.1.0"
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+itertools.workspace = true
+nom.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+miette.workspace = true
+
+nalgebra = "0.34.1"
+num-rational = "0.4.2"
+num-traits = "0.2.19"
+
+[dev-dependencies]
+divan.workspace = true
+rstest.workspace = true
+test-log.workspace = true
+
+[[bench]]
+name = "day-10-bench"
+path = "benches/benchmarks.rs"
+harness = false
