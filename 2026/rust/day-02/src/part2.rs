@@ -4,20 +4,20 @@ use crate::part1::get_step_distance;
 
 #[tracing::instrument]
 pub fn process(input: &str) -> miette::Result<String> {
-    let counts = input.chars().counts();
+    let counts = input.bytes().counts();
     dbg!(&counts);
     let mut distance = 0;
-    for char in "roygbv".chars() {
+    for char in "roygbv".bytes() {
         let repeats = counts.get(&char).unwrap_or(&0);
         let repeat_distance =
             (repeats.saturating_sub(1)) * 6;
         distance += repeat_distance;
         dbg!(&char, repeats, repeat_distance);
     }
-    let mut current = 'r';
-    for next_waypoint in "rvbgyo".chars() {
+    let mut current = b'r';
+    for next_waypoint in "rvbgyo".bytes() {
         if counts.get(&next_waypoint).is_some_and(|&count| count >= 1) {
-            distance += get_step_distance(&current, &next_waypoint);
+            distance += get_step_distance(current, next_waypoint);
             current = next_waypoint;
         }
     }
