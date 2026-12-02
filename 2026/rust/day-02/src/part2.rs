@@ -7,9 +7,9 @@ pub fn process(input: &str) -> miette::Result<String> {
     let leftover = input
         .bytes()
         .map(waypoint_index)
-        .filter(|index| *index != 0)
         // this try_fold is just a min() that short-circuits when it finds a 1
         .try_fold(6, |min, index| match index {
+            0 => Ok(min),
             1 => Err(1),
             _ => Ok(min.min(index)),
         })
