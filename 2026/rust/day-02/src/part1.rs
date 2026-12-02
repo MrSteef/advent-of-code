@@ -46,7 +46,7 @@ pub fn process(input: &str) -> miette::Result<String> {
 // b    | >>  0 | 000 010 101 000 001 000 011 100 | 100 = 4
 // v    | >> 15 | 000 000 000 000 000 000 010 101 | 101 = 5
 #[inline]
-const fn waypoint_index(waypoint: u8) -> usize {
+pub const fn waypoint_index(waypoint: u8) -> usize {
     let hash = (waypoint as usize >> 2) & 7;
 
     (0b000_010_101_000_001_000_011_100 >> (hash * 3)) & 7

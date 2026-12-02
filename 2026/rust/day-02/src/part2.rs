@@ -1,28 +1,19 @@
-use itertools::Itertools;
+use crate::part1::waypoint_index;
 
-use crate::part1::get_step_distance;
-
-#[tracing::instrument]
+// #[tracing::instrument]
 pub fn process(input: &str) -> miette::Result<String> {
-    let counts = input.bytes().counts();
-    dbg!(&counts);
-    let mut distance = 0;
-    for char in "roygbv".bytes() {
-        let repeats = counts.get(&char).unwrap_or(&0);
-        let repeat_distance =
-            (repeats.saturating_sub(1)) * 6;
-        distance += repeat_distance;
-        dbg!(&char, repeats, repeat_distance);
-    }
-    let mut current = b'r';
-    for next_waypoint in "rvbgyo".bytes() {
-        if counts.get(&next_waypoint).is_some_and(|&count| count >= 1) {
-            distance += get_step_distance(current, next_waypoint);
-            current = next_waypoint;
-        }
-    }
+    let wraps = input.len()-1;
 
-    Ok(distance.to_string())
+    let leftover = input
+            .bytes()
+            .map(waypoint_index)
+            .filter(|index| *index != 0)
+            .min()
+            .unwrap_or(6);
+
+    let total_distance = wraps * 6 + leftover;
+
+    Ok(total_distance.to_string())
 }
 
 #[cfg(test)]
@@ -39,6 +30,9 @@ mod tests {
 
         let input = "roygbvroygbvroygbv";
         assert_eq!("103", process(input)?);
+        
+        let input = "rr";
+        assert_eq!("12", process(input)?);
         Ok(())
     }
 }
