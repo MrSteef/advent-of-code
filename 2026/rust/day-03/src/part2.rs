@@ -17,7 +17,7 @@ pub fn process(input: &str) -> miette::Result<String> {
     for &(ax, ay) in trees.iter() {
         for &(bx, by) in trees
             .iter()
-            .filter(|(bx, by)| (ax, ay) != (*bx, *by))
+            .filter(|(bx, by)| *bx > ax && *by >= ay)
         {
             let delta_x = bx - ax;
             let delta_y = by-ay;
@@ -37,7 +37,7 @@ pub fn process(input: &str) -> miette::Result<String> {
         }
     }
 
-    Ok((count/4).to_string())
+    Ok((count).to_string())
 }
 
 #[cfg(test)]
