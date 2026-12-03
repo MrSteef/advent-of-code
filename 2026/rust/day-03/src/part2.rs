@@ -1,7 +1,7 @@
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::ops::{Add, Neg, Sub};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct Point2D<T> {
     pub x: T,
     pub y: T,
@@ -61,7 +61,7 @@ impl<T> Vector2D<T> {
 
 #[tracing::instrument]
 pub fn process(input: &str) -> miette::Result<String> {
-    let mut trees: HashSet<Point2D<isize>> = HashSet::new();
+    let mut trees: BTreeSet<Point2D<isize>> = BTreeSet::new();
     let mut max_x: isize = 0;
     let mut max_y: isize = 0;
 
@@ -109,7 +109,7 @@ pub fn process(input: &str) -> miette::Result<String> {
             let c = a + rotated;
             let d = b + rotated;
 
-            // skip unnecessary searches in the hashsets
+            // skip unnecessary searches in the BTreeSets
             // if c or d is already outside the search space
             //
             // these two checks alone are enough
