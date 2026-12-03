@@ -62,13 +62,17 @@ impl<T> Vector2D<T> {
 #[tracing::instrument]
 pub fn process(input: &str) -> miette::Result<String> {
     let mut trees: HashSet<Point2D<isize>> = HashSet::new();
+    let mut max_x: isize = 0;
+    let mut max_y: isize = 0;
 
     for (y, line) in input.lines().enumerate() {
         for (x, char) in line.bytes().enumerate() {
             if char == b'#' {
-                trees.insert(Point2D::new(
-                    x as isize, y as isize,
-                ));
+                let x = x as isize;
+                let y = y as isize;
+                trees.insert(Point2D::new(x, y));
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
             }
         }
     }
@@ -76,6 +80,12 @@ pub fn process(input: &str) -> miette::Result<String> {
     let mut count = 0;
 
     for &a in trees.iter() {
+        // we can skip the right column and bottom row
+        // they will never be able to find a point b to the bottom-right
+        if a.x == max_x || a.y == max_y {
+            continue;
+        }
+
         for &b in
             // take all the secondary points b to the bottom-right of it
             // this makes sure we count every square exactly once
@@ -98,6 +108,15 @@ pub fn process(input: &str) -> miette::Result<String> {
             // meaning that a,b,c,d forms a square by definition
             let c = a + rotated;
             let d = b + rotated;
+
+            // skip unnecessary searches in the hashsets
+            // if c or d is already outside the search space
+            //
+            // these two checks alone are enough
+            // all other out-of-bounds follow from the invariants
+            if d.y > max_y || c.x < 0 {
+                continue;
+            }
 
             // a,b,c,d will always be relatively positioned like
             //
