@@ -1,43 +1,131 @@
 use std::collections::HashSet;
+use std::ops::{Add, Neg, Sub};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Point2D<T> {
+    pub x: T,
+    pub y: T,
+}
+
+impl<T> Point2D<T> {
+    fn new(x: T, y: T) -> Self {
+        Self { x, y }
+    }
+}
+
+impl<T> Sub for Point2D<T>
+where
+    T: Sub<Output = T>,
+{
+    type Output = Vector2D<T>;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        let dx = self.x - rhs.x;
+        let dy = self.y - rhs.y;
+        Vector2D::<T>::new(dx, dy)
+    }
+}
+
+impl<T> Add<Vector2D<T>> for Point2D<T>
+where
+    T: Add<Output = T>,
+{
+    type Output = Point2D<T>;
+
+    fn add(self, rhs: Vector2D<T>) -> Self::Output {
+        Point2D::new(self.x + rhs.dx, self.y + rhs.dy)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Vector2D<T> {
+    pub dx: T,
+    pub dy: T,
+}
+
+impl<T> Vector2D<T> {
+    fn new(dx: T, dy: T) -> Self {
+        Self { dx, dy }
+    }
+
+    fn rotate_90(self) -> Self
+    where
+        T: Neg<Output = T>,
+    {
+        Self {
+            dx: -self.dy,
+            dy: self.dx,
+        }
+    }
+}
 
 #[tracing::instrument]
 pub fn process(input: &str) -> miette::Result<String> {
-    let mut trees: HashSet<(isize, isize)> = HashSet::new();
+    let mut trees: HashSet<Point2D<isize>> = HashSet::new();
 
     for (y, line) in input.lines().enumerate() {
-        for (x, char) in line.chars().enumerate() {
-            if char == '#' {
-                trees.insert((x as isize, y as isize));
+        for (x, char) in line.bytes().enumerate() {
+            if char == b'#' {
+                trees.insert(Point2D::new(
+                    x as isize, y as isize,
+                ));
             }
         }
     }
 
     let mut count = 0;
 
-    for &(ax, ay) in trees.iter() {
-        for &(bx, by) in trees
-            .iter()
-            .filter(|(bx, by)| *bx > ax && *by >= ay)
+    for &a in trees.iter() {
+        for &b in
+            // take all the secondary points b to the bottom-right of it
+            // this makes sure we count every square exactly once
+            trees
+                .iter()
+                .filter(|b| b.x > a.x && b.y >= a.y)
         {
-            let delta_x = bx - ax;
-            let delta_y = by-ay;
+            // get the vector from a to b
+            // since we filtered b to be points to the bottom right of a
+            // this vector will always point to the bottom right
+            // (or it points right, for a grid-aligned square)
+            let delta = b - a;
 
-            let rotated_x = -delta_y;
-            let rotated_y = delta_x;
+            // rotate the vector 90 degrees (clockwise)
+            // this gives us a vector pointing to the bottom left
+            // (or it points to the bottom, for a grid-aligned square)
+            let rotated = delta.rotate_90();
 
-            let cx = ax + rotated_x;
-            let cy = ay + rotated_y;
+            // a-c and b-d are perpendicular to a-b, with the same length
+            // meaning that a,b,c,d forms a square by definition
+            let c = a + rotated;
+            let d = b + rotated;
 
-            let dx = bx + rotated_x;
-            let dy = by + rotated_y;
+            // a,b,c,d will always be relatively positioned like
+            //
+            // not grid-aligned    | grid-aligned
+            // b bottom-right of a | b right of a
+            // --------------------+-------------
+            // .a..                | a..b
+            // ...b                | ....
+            // c...                | ....
+            // ..d.                | c..d
+            //
+            // you might notice that d is also to the bottom right of a
+            // the inner loop would indeed also check that case
+            // that iteration would check these locations for c and d
+            //
+            // ....a..
+            // .c....#
+            // ...#...
+            // .....b.
+            // ..d....
 
-            if trees.contains(&(cx, cy)) && trees.contains(&(dx, dy)) {
+            if trees.contains(&c) && trees.contains(&d) {
                 count += 1;
             }
         }
     }
 
-    Ok((count).to_string())
+    Ok(count.to_string())
 }
 
 #[cfg(test)]
