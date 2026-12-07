@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use day_03::part2::{Point2D, Vector2D};
 use miette::{Result, miette};
@@ -34,7 +34,59 @@ pub enum Instruction<'a> {
     IsBetween(Identifier<'a>, Identifier<'a>),
 }
 
-type Identifier<'a> = &'a str;
+impl<'a> Instruction<'a> {
+    pub fn resolve(
+        &self,
+        states: &HashMap<Identifier<'a>, State<'a>>,
+    ) -> std::result::Result<
+        Point2D<isize>,
+        Vec<Identifier<'a>>,
+    > {
+        match self {
+            Instruction::IsAt(point) => Ok(*point),
+            Instruction::IsFrom(other_ident, vector) => {
+                match states.get(other_ident) {
+                    Some(State::Resolved(point)) => {
+                        Ok(*point + *vector)
+                    }
+                    _ => Err(vec![*other_ident]),
+                }
+            }
+            Instruction::IsBetween(ident_a, ident_b) => {
+                let point_a = match states.get(ident_a) {
+                    Some(State::Resolved(point)) => {
+                        Some(*point)
+                    }
+                    _ => None,
+                };
+                let point_b = match states.get(ident_b) {
+                    Some(State::Resolved(point)) => {
+                        Some(*point)
+                    }
+                    _ => None,
+                };
+
+                match (point_a, point_b) {
+                    (Some(a), Some(b)) => {
+                        Ok(a + (b - a) / 2)
+                    }
+                    _ => {
+                        let mut missing = Vec::new();
+                        if point_a.is_none() {
+                            missing.push(*ident_a);
+                        }
+                        if point_b.is_none() {
+                            missing.push(*ident_b);
+                        }
+                        Err(missing)
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub type Identifier<'a> = &'a str;
 
 #[tracing::instrument]
 pub fn process(input: &str) -> Result<String> {
@@ -48,7 +100,7 @@ pub fn process(input: &str) -> Result<String> {
         Some(State::Unresolved(_)) => {
             Err(miette!("the shovel was never resolved"))
         }
-        None => Err(miette!("the shovel went missing")),
+        None => Err(miette!("an item went missing")),
     }
 }
 
@@ -73,87 +125,46 @@ pub fn resolve<'a>(
             .collect();
 
     let mut queue = VecDeque::from([target]);
+    let mut scheduled = HashSet::from([target]);
 
     while let Some(identifier) = queue.pop_front() {
-        step_resolution(
-            identifier,
-            &mut states,
-            &mut queue,
-        )?;
+        scheduled.remove(identifier);
+
+        let instruction = match states.get(identifier) {
+            Some(State::Resolved(_)) => continue,
+            Some(State::Unresolved(instr)) => *instr,
+            None => {
+                return Err(miette!("an item went missing"));
+            }
+        };
+
+        match instruction.resolve(&states) {
+            Ok(point) => {
+                states.insert(
+                    identifier,
+                    State::Resolved(point),
+                );
+            }
+            Err(deps) => {
+                for dep in deps.into_iter().rev() {
+                    if !states.contains_key(dep) {
+                        return Err(miette!(
+                            "an item went missing: {dep}"
+                        ));
+                    }
+                    if scheduled.insert(dep) {
+                        queue.push_front(dep);
+                    }
+                }
+
+                if scheduled.insert(identifier) {
+                    queue.push_front(identifier);
+                }
+            }
+        }
     }
 
     Ok(states)
-}
-
-fn step_resolution<'a>(
-    identifier: Identifier<'a>,
-    states: &mut HashMap<Identifier<'a>, State<'a>>,
-    queue: &mut VecDeque<Identifier<'a>>,
-) -> Result<()> {
-    let instruction = match states.get(identifier) {
-        Some(State::Resolved(_)) => return Ok(()),
-        Some(State::Unresolved(instr)) => *instr,
-        None => {
-            return Err(miette!("the target was not found"));
-        }
-    };
-
-    match instruction {
-        Instruction::IsAt(point) => {
-            states
-                .insert(identifier, State::Resolved(point));
-        }
-        Instruction::IsFrom(other_ident, vector) => {
-            if let Some(other_point) =
-                resolved_point(states, other_ident)?
-            {
-                states.insert(
-                    identifier,
-                    State::Resolved(other_point + vector),
-                );
-            } else {
-                queue.push_front(identifier);
-                queue.push_front(other_ident);
-            }
-        }
-        Instruction::IsBetween(ident_a, ident_b) => {
-            match (
-                resolved_point(states, ident_a)?,
-                resolved_point(states, ident_b)?,
-            ) {
-                (Some(point_a), Some(point_b)) => {
-                    let midpoint =
-                        point_a + (point_b - point_a) / 2;
-                    states.insert(
-                        identifier,
-                        State::Resolved(midpoint),
-                    );
-                }
-                (point_a, point_b) => {
-                    queue.push_front(identifier);
-                    if point_b.is_none() {
-                        queue.push_front(ident_b);
-                    }
-                    if point_a.is_none() {
-                        queue.push_front(ident_a);
-                    }
-                }
-            }
-        }
-    }
-
-    Ok(())
-}
-
-fn resolved_point<'a>(
-    states: &HashMap<Identifier<'a>, State<'a>>,
-    identifier: Identifier<'a>,
-) -> Result<Option<Point2D<isize>>> {
-    match states.get(identifier) {
-        Some(State::Resolved(point)) => Ok(Some(*point)),
-        Some(State::Unresolved(_)) => Ok(None),
-        None => Err(miette!("an item went missing")),
-    }
 }
 
 pub fn parse_input(

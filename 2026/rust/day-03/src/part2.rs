@@ -54,6 +54,17 @@ where
     }
 }
 
+impl<T> Neg for Vector2D<T>
+where
+    T: Neg<Output = T> + Copy,
+{
+    type Output = Self;
+
+    fn neg(self) -> Self::Output {
+        Self::new(-self.dx, -self.dy)
+    }
+}
+
 impl<T> Vector2D<T> {
     pub fn new(dx: T, dy: T) -> Self {
         Self { dx, dy }
