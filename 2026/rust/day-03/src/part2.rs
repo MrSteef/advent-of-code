@@ -1,14 +1,14 @@
 use std::collections::BTreeSet;
-use std::ops::{Add, Neg, Sub};
+use std::ops::{Add, Div, Neg, Sub};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-struct Point2D<T> {
+pub struct Point2D<T> {
     pub x: T,
     pub y: T,
 }
 
 impl<T> Point2D<T> {
-    fn new(x: T, y: T) -> Self {
+    pub fn new(x: T, y: T) -> Self {
         Self { x, y }
     }
 }
@@ -38,13 +38,24 @@ where
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Vector2D<T> {
+pub struct Vector2D<T> {
     pub dx: T,
     pub dy: T,
 }
 
+impl<T> Div<T> for Vector2D<T>
+where
+    T: Div<Output = T> + Copy,
+{
+    type Output = Self;
+
+    fn div(self, rhs: T) -> Self::Output {
+        Self::new(self.dx / rhs, self.dy / rhs)
+    }
+}
+
 impl<T> Vector2D<T> {
-    fn new(dx: T, dy: T) -> Self {
+    pub fn new(dx: T, dy: T) -> Self {
         Self { dx, dy }
     }
 
