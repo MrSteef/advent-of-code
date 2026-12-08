@@ -64,6 +64,122 @@ impl<'a> From<(Identifier<'a>, Instruction<'a>)>
 }
 
 impl<'a> Instruction2<'a> {
+    /// Returns two identifiers that must lie at the exact same point
+    /// according to `self` and `other`, if such an equivalence is implied.
+    pub fn same_point_with(
+        &self,
+        other: &Self,
+    ) -> Option<(Identifier<'a>, Identifier<'a>)> {
+        use Instruction2::*;
+
+        match (*self, *other) {
+            (
+                IsBetween {
+                    unknown: u1,
+                    known_a: a1,
+                    known_b: b1,
+                },
+                IsBetween {
+                    unknown: u2,
+                    known_a: a2,
+                    known_b: b2,
+                },
+            ) if u1 != u2
+                && ((a1 == a2 && b1 == b2)
+                    || (a1 == b2 && b1 == a2)) =>
+            {
+                Some((u1, u2))
+            }
+
+            (
+                IsBetween {
+                    unknown: m1,
+                    known_a: a1,
+                    known_b: b1,
+                },
+                IsBetween {
+                    unknown: m2,
+                    known_a: a2,
+                    known_b: b2,
+                },
+            ) if m1 == m2 => {
+                if a1 == a2 && b1 != b2 {
+                    Some((b1, b2))
+                } else if a1 == b2 && b1 != a2 {
+                    Some((b1, a2))
+                } else if b1 == a2 && a1 != b2 {
+                    Some((a1, b2))
+                } else if b1 == b2 && a1 != a2 {
+                    Some((a1, a2))
+                } else {
+                    None
+                }
+            }
+
+            (
+                IsFrom {
+                    unknown: u1,
+                    known: k1,
+                    delta: d1,
+                },
+                IsFrom {
+                    unknown: u2,
+                    known: k2,
+                    delta: d2,
+                },
+            ) if k1 == k2 && d1 == d2 && u1 != u2 => {
+                Some((u1, u2))
+            }
+
+            (
+                IsFrom {
+                    unknown: u1,
+                    known: k1,
+                    delta: d1,
+                },
+                IsFrom {
+                    unknown: u2,
+                    known: k2,
+                    delta: d2,
+                },
+            ) if u1 == u2 && d1 == d2 && k1 != k2 => {
+                Some((k1, k2))
+            }
+
+            (
+                IsFrom {
+                    unknown: u1,
+                    known: k1,
+                    delta: d1,
+                },
+                IsFrom {
+                    unknown: u2,
+                    known: k2,
+                    delta: d2,
+                },
+            ) if k1 == u2 && d1 == -d2 && k2 != u1 => {
+                Some((u1, k2))
+            }
+
+            (
+                IsFrom {
+                    unknown: u1,
+                    known: k1,
+                    delta: d1,
+                },
+                IsFrom {
+                    unknown: u2,
+                    known: k2,
+                    delta: d2,
+                },
+            ) if k2 == u1 && d1 == -d2 && k1 != u2 => {
+                Some((k1, u2))
+            }
+
+            _ => None,
+        }
+    }
+
     pub fn contains(
         &self,
         identifier: Identifier<'_>,
@@ -178,63 +294,57 @@ impl<'a> Instruction2<'a> {
         Point2D<isize>,
         Vec<Identifier<'a>>,
     > {
-        {
-            match *self {
-                Instruction2::IsAt { position, .. } => {
-                    Ok(position)
-                }
-                Instruction2::IsFrom {
-                    known,
-                    delta,
-                    ..
-                } => match resolved.get(known) {
-                    Some(point) => Ok(*point + delta),
-                    None => Err(vec![known]),
-                },
-                Instruction2::IsBetween {
-                    known_a,
-                    known_b,
-                    ..
-                } => {
-                    let point_a = resolved.get(known_a);
-                    let point_b = resolved.get(known_b);
-                    match (point_a, point_b) {
-                        (Some(&a), Some(&b)) => {
-                            Ok(a + (b - a) / 2)
+        match *self {
+            Instruction2::IsAt { position, .. } => {
+                Ok(position)
+            }
+            Instruction2::IsFrom {
+                known, delta, ..
+            } => match resolved.get(known) {
+                Some(point) => Ok(*point + delta),
+                None => Err(vec![known]),
+            },
+            Instruction2::IsBetween {
+                known_a,
+                known_b,
+                ..
+            } => {
+                let point_a = resolved.get(known_a);
+                let point_b = resolved.get(known_b);
+                match (point_a, point_b) {
+                    (Some(&a), Some(&b)) => {
+                        Ok(a + (b - a) / 2)
+                    }
+                    _ => {
+                        let mut missing = Vec::new();
+                        if point_a.is_none() {
+                            missing.push(known_a);
                         }
-                        _ => {
-                            let mut missing = Vec::new();
-                            if point_a.is_none() {
-                                missing.push(known_a);
-                            }
-                            if point_b.is_none() {
-                                missing.push(known_b);
-                            }
-                            Err(missing)
+                        if point_b.is_none() {
+                            missing.push(known_b);
                         }
+                        Err(missing)
                     }
                 }
-                Instruction2::CompletesBetween {
-                    midpoint,
-                    known,
-                    ..
-                } => {
-                    let point_a = resolved.get(midpoint);
-                    let point_b = resolved.get(known);
-                    match (point_a, point_b) {
-                        (Some(&m), Some(&k)) => {
-                            Ok(m + (m - k))
+            }
+            Instruction2::CompletesBetween {
+                midpoint,
+                known,
+                ..
+            } => {
+                let point_a = resolved.get(midpoint);
+                let point_b = resolved.get(known);
+                match (point_a, point_b) {
+                    (Some(&m), Some(&k)) => Ok(m + (m - k)),
+                    _ => {
+                        let mut missing = Vec::new();
+                        if point_a.is_none() {
+                            missing.push(midpoint);
                         }
-                        _ => {
-                            let mut missing = Vec::new();
-                            if point_a.is_none() {
-                                missing.push(midpoint);
-                            }
-                            if point_b.is_none() {
-                                missing.push(known);
-                            }
-                            Err(missing)
+                        if point_b.is_none() {
+                            missing.push(known);
                         }
+                        Err(missing)
                     }
                 }
             }
@@ -243,24 +353,17 @@ impl<'a> Instruction2<'a> {
 
     pub fn dependencies(&self) -> Vec<Identifier<'a>> {
         match *self {
-            Instruction2::IsAt { .. } => {
-                vec![]
-            }
-
+            Instruction2::IsAt { .. } => vec![],
             Instruction2::IsFrom { known, .. } => {
                 vec![known]
             }
-
             Instruction2::IsBetween {
                 known_a,
-
                 known_b,
                 ..
             } => vec![known_a, known_b],
-
             Instruction2::CompletesBetween {
                 midpoint,
-
                 known,
                 ..
             } => vec![midpoint, known],
@@ -272,27 +375,62 @@ impl<'a> Instruction2<'a> {
             Instruction2::IsAt { unknown, .. } => {
                 vec![unknown]
             }
-
             Instruction2::IsFrom {
                 unknown, known, ..
-            } => {
-                vec![unknown, known]
-            }
-
+            } => vec![unknown, known],
             Instruction2::IsBetween {
                 unknown,
                 known_a,
                 known_b,
             } => vec![unknown, known_a, known_b],
-
             Instruction2::CompletesBetween {
                 unknown,
                 midpoint,
                 known,
-                ..
             } => vec![unknown, midpoint, known],
         }
     }
+}
+
+fn apply_paired_equivalences<'a>(
+    instructions: &'a [Instruction2<'a>],
+    resolved: &mut HashMap<Identifier<'a>, Point2D<isize>>,
+    pass: usize,
+) -> bool {
+    let mut progressed = false;
+
+    for i in 0..instructions.len() {
+        for j in (i + 1)..instructions.len() {
+            let Some((id_a, id_b)) = instructions[i]
+                .same_point_with(&instructions[j])
+            else {
+                continue;
+            };
+
+            match (
+                resolved.get(id_a).copied(),
+                resolved.get(id_b).copied(),
+            ) {
+                (Some(pos), None) => {
+                    eprintln!(
+                        "pass {pass}: paired {id_a:?} == {id_b:?} -> {id_b:?} = {pos:?}"
+                    );
+                    resolved.insert(id_b, pos);
+                    progressed = true;
+                }
+                (None, Some(pos)) => {
+                    eprintln!(
+                        "pass {pass}: paired {id_a:?} == {id_b:?} -> {id_a:?} = {pos:?}"
+                    );
+                    resolved.insert(id_a, pos);
+                    progressed = true;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    progressed
 }
 
 fn resolve<'a>(
@@ -343,6 +481,14 @@ fn resolve<'a>(
         );
 
         if ready.is_empty() {
+            if apply_paired_equivalences(
+                instructions,
+                resolved,
+                pass,
+            ) {
+                continue;
+            }
+
             eprintln!(
                 "pass {pass}: no ready instructions left for {target:?}"
             );
